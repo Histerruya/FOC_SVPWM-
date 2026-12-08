@@ -1,0 +1,19 @@
+# Build output and local IDE state
+MDK-ARM/FOC/
+MDK-ARM/Objects/
+MDK-ARM/Listings/
+MDK-ARM/DebugConfig/
+GCC/build/
+*.uvguix.*
+*.uvoptx
+*.o
+*.d
+*.crf
+*.lst
+*.axf
+*.map
+*.lnp
+*.dep
+*.build_log.htm
+__pycache__/
+*.pyc

@@ -1,0 +1,57 @@
+历史验证记录（原工程附带）
+本记录描述旧配置及旧 GCC 固件，不能代表本次发布的编译验证。
+当前源码目标 Uq 为 0.80 V；本次 Firmware 使用 Keil 重新生成。
+当前验证结果和固件校验值请查看根目录 README.md。
+
+电压模式 FOC + SVPWM：编译与模拟验证
+
+日期：2026-11-05
+目标：STM32F103C8T6，Cortex-M3，64 KB Flash / 20 KB SRAM。
+默认：7 极对；方向 +1；机械零位计数 896；12 V 母线；目标 Uq=0.5 V。
+
+验证结果
+1. 完整默认工程使用 ARM GCC 13.2.1 编译、链接通过，所有 C 文件启用 -Werror，无 warning/error。
+2. MOTOR_SAVED_ZERO_RAW=-1 的重新标定分支也完成完整 ARM 编译、链接，启用 -Werror，无 warning/error。
+3. Keil 项目文件路径全部存在，应用/HAL/内核 C 文件清单与 GCC 一致。
+   差异只有各工具链的 FreeRTOS 移植层，以及 GCC 专用 syscalls.c。
+   当前环境没有 Keil，未进行 Keil 实编。
+4. 主机模拟使用真实 motor.c、voltage_foc.c、as5600.c，-Wall -Wextra -Werror + UBSan，全部通过。
+   覆盖重新标定、已存零位 1234 与 0、跨零平均及不稳定判定、7 极对角度换算；
+   电压缓升/反向、三路预装载同步提交、PWM/定时器启动失败；
+   I2C/磁场异常、更新超时、I2C 迟到成功后不得重新通电、故障锁存及毫秒计数溢出。
+   逆 Park/SVPWM 共验证 12966 组矢量，覆盖六扇区、边界、正负 Uq、非零 Ud 和过调制限幅。
+   用 double 参考值检验输出线电压，正常范围内误差不超过一个 CCR 计数对应电压。
+   原始 AS5600 地址、12 位解码、异常返回/不覆盖输出、磁场标志和空指针测试保留并通过。
+5. 未连接实际 STM32、驱动板、AS5600 或电机；未实测执行周期、栈峰值、电流、温升和转动效果。
+
+默认固件资源
+Flash 镜像：30560 字节，占 64 KB 的 46.63%。
+.data：108 字节；.bss：12344 字节，其中 FreeRTOS 堆 8192 字节。
+另预留 newlib 堆 512 字节、主栈 MSP 1024 字节。
+主栈被放在 SRAM 顶端，所以 GNU 链接器的区域摘要显示 RAM 100%，不是静态数据已用满。
+__HeapLimit=0x200032A8；__StackLimit=0x20004C00；二者间隔 6488 字节。
+链接脚本已断言堆与 MSP 不重叠。
+控制任务栈 1536 字节，监视打印任务栈 1024 字节，都从 FreeRTOS 的 8192 字节堆分配。
+静态栈报告：motor_VoltageFOCUpdate 72 字节、FOC_InversePark 32 字节、FOC_SVPWM 56 字节。
+这些数值不含全部库函数/中断现场，不能当作实际峰值；上板可用 uxTaskGetStackHighWaterMark 测量。
+
+复现
+安装 Arm GNU Toolchain 并加入 PATH 后，在工程根目录运行：
+  make -C GCC
+工具链不在 PATH 时：
+  make -C GCC PREFIX=/你的工具链/bin/arm-none-eabi-
+输出：GCC/build/FOC_Voltage_SVPWM_7PP.elf、.hex、.bin、.map。
+电脑上运行模拟测试：
+  python3 tests/run_host_tests.py
+
+Firmware 中只保留本次默认配置固件；不附带旧的开环或仅标定固件。
+BIN 烧录地址：0x08000000；HEX 自带地址。
+
+SHA256
+FOC_Voltage_SVPWM_7PP.hex
+6b4a4822f44a1230b9431a222bfccc162a05d51930ceab3441f33e8c142249ca
+FOC_Voltage_SVPWM_7PP.bin
+b2cdc1d463ecba1561d9150f1e518b9240c09b212e4469ecc0be0722f32edbe2
+
+修改参数后重新编译，旧 HEX/BIN 与上述校验值不再代表新的参数。
+上电自动尝试转动；无电流采样，因此电压限幅不等于电流限幅。
